@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-05
+
+### Security
+
+- Git provenance no longer builds a shell command from the project folder name.
+  The folder now reaches `git -C` through an environment variable, so quotes,
+  `$(...)`, backticks or `%VAR%` in the name can neither run commands nor be
+  expanded. Before, a crafted folder name could run commands on Linux/macOS,
+  and on Windows a name containing `%VAR%` silently lost its git block.
+- The pre-commit lint hook (`tools/run_matlab_hook.py --mode lint`) passes file
+  names to MATLAB through an environment variable instead of pasting them into
+  MATLAB code, so a quote in a file name cannot break out and run as code.
+
+### Fixed
+
+- `mlock.status` and `mlock.update` accept entry points that `mlock.lock` stored
+  as absolute paths (entries outside `ProjectRoot`). Before, they failed with
+  `missingEntry`.
+
 ## [0.7.0] - 2026-12-05
 
 ### Security

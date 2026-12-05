@@ -18,5 +18,5 @@ function v = version()
 % See also:
 %   mlock.lock
 
-v = '0.7.0';
+v = '0.7.1';
 end

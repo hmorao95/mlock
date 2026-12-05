@@ -194,6 +194,52 @@ hits = mlock.internal.findShadowing(string(fullfile(tc.TestData.proj, 'lib')));
 verifyEmpty(tc, hits, 'Ordinary project function names must not be flagged.');
 end
 
+function testGitProvenanceWithHostileFolderName(tc)
+% The folder name must reach git verbatim: no shell expansion or injection.
+[gitStatus, ~] = system('git --version');
+assumeEqual(tc, gitStatus, 0, 'git is required for this test.');
+base = tempname; mkdir(base);
+c = onCleanup(@() rmdir(base, 's')); %#ok<NASGU>
+marker = fullfile(base, 'injected');
+oldMarker = getenv('MLOCK_MARKER'); setenv('MLOCK_MARKER', marker);
+m = onCleanup(@() setenv('MLOCK_MARKER', oldMarker)); %#ok<NASGU>
+if ispc
+    name = 'pct%PATH%dir & echo x';    % old code expanded %PATH%
+else
+    % Old code ran both substitutions; the marker path comes from the env.
+    name = 'q"$(touch "$MLOCK_MARKER")"`touch "$MLOCK_MARKER"`';
+end
+repo = fullfile(base, name);
+mkdir(repo);
+writeText(fullfile(repo, 'main.m'), ["function main()"; "  disp(1);"; "end"]);
+runGitOrSkip(tc, repo, 'init -q');
+runGitOrSkip(tc, repo, 'add -A');
+runGitOrSkip(tc, repo, '-c user.email=t@e -c user.name=t commit -q -m init');
+lk = mlock.lock("main.m", ProjectRoot=repo, Write=false, Verbose=false);
+verifyTrue(tc, isfield(lk, 'git') && isfield(lk.git, 'commit'), ...
+    'git provenance must be recorded for a folder with shell metacharacters.');
+verifyFalse(tc, isfile(marker), 'The folder name must never run as a command.');
+end
+
+function testStatusAndUpdateWithEntryOutsideRoot(tc)
+% lock stores an entry outside ProjectRoot as an absolute path; status and
+% update must accept it instead of failing with missingEntry.
+other = tempname; mkdir(other);
+c = onCleanup(@() rmdir(other, 's')); %#ok<NASGU>
+writeText(fullfile(other, 'outside_main.m'), ...
+    ["function outside_main()"; "  disp(helper(1));"; "end"]);
+ws = warning('off', 'mlock:resolve:entryOutsideRoot');
+restore = onCleanup(@() warning(ws)); %#ok<NASGU>
+w2 = warning('off', 'mlock:resolve:foreignExternals');
+restore2 = onCleanup(@() warning(w2)); %#ok<NASGU>
+lk = mlock.lock(string(fullfile(other, 'outside_main.m')), ProjectRoot=tc.TestData.proj, Verbose=false);
+verifyTrue(tc, mlock.internal.isAbsolutePath(lk.entry_points{1}));
+[~, inSync] = mlock.status(tc.TestData.lock, Verbose=false);
+verifyTrue(tc, inSync, 'status must re-resolve an absolute entry point.');
+lk2 = mlock.update(tc.TestData.lock, Verbose=false);
+verifyEqual(tc, lk2.entry_points, lk.entry_points);
+end
+
 function testCheckPassesForCurrentEnv(tc)
 mlock.lock("main.m", ProjectRoot=tc.TestData.proj, Verbose=false);
 ok = mlock.check(tc.TestData.lock, Verbose=false);
@@ -501,7 +547,14 @@ end
 end
 
 function runGitOrSkip(tc, repo, args)
-st = system(sprintf('git -C "%s" %s', repo, args));
+% Folder passed via an environment variable so hostile names stay inert.
+old = getenv('MLOCK_TEST_REPO'); setenv('MLOCK_TEST_REPO', repo);
+c = onCleanup(@() setenv('MLOCK_TEST_REPO', old)); %#ok<NASGU>
+if ispc
+    st = system(['git -C "%MLOCK_TEST_REPO%" ' args]);
+else
+    st = system(['git -C "$MLOCK_TEST_REPO" ' args]);
+end
 assumeEqual(tc, st, 0, sprintf('git %s failed', args));
 end
 
