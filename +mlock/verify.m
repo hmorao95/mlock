@@ -75,8 +75,27 @@ if isfield(lk, 'hash') && isfield(lk.hash, 'normalize_newlines')
     normalize = logical(lk.hash.normalize_newlines);
 end
 
-% Normalize the (possibly single-struct) files field to a cell list of records.
+% Normalize the (possibly single-struct) files field to a cell list of records,
+% refusing a lock whose file list is absent, malformed, or empty: such a lock
+% pins nothing, and reporting OK for it would let any tampering pass.
+if ~isfield(lk, 'files') || ~(isstruct(lk.files) || iscell(lk.files) || isempty(lk.files))
+    error('mlock:verify:badLock', ...
+        'Lock has no valid "files" list (expected an array of objects): %s', lockPath);
+end
 files = asObjectList(lk.files);
+for i = 1:numel(files)
+    f = files{i};
+    if ~isstruct(f) || ~isfield(f, 'path') || ~isfield(f, 'sha256')
+        error('mlock:verify:badLock', ...
+            'Lock entry %d in "files" lacks a path or sha256: %s', i, lockPath);
+    end
+end
+if isempty(files)
+    error('mlock:verify:emptyLock', ...
+        ['Lock pins no project files, so it cannot verify anything: %s\n' ...
+         'Re-create it with mlock.lock (check that ProjectRoot contains the entry points).'], ...
+        lockPath);
+end
 
 % Tally counters: OK stays silent to keep the report short on large projects;
 % CHANGED/MISSING paths are collected for both the printout and the report struct.

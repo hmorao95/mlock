@@ -97,6 +97,61 @@ verifyEqual(tc, rep.nMissing, 1);
 verifyTrue(tc, ismember("data/in.csv", rep.missing));
 end
 
+function testVerifyRejectsEmptyLock(tc)
+% A lock that pins no files must not report OK (it would pass any tampering).
+writeText(tc.TestData.lock, '{"schema":"mlock-lock","matlab":{"release":"2024b"},"files":[]}');
+verifyError(tc, @() mlock.verify(tc.TestData.lock, Verbose=false), 'mlock:verify:emptyLock');
+end
+
+function testVerifyRejectsMalformedLock(tc)
+writeText(tc.TestData.lock, '{"schema":"mlock-lock","matlab":{"release":"2024b"},"files":"x"}');
+verifyError(tc, @() mlock.verify(tc.TestData.lock, Verbose=false), 'mlock:verify:badLock');
+writeText(tc.TestData.lock, '{"schema":"mlock-lock","matlab":{"release":"2024b"}}');
+verifyError(tc, @() mlock.verify(tc.TestData.lock, Verbose=false), 'mlock:verify:badLock');
+writeText(tc.TestData.lock, '{"schema":"mlock-lock","matlab":{"release":"2024b"},"files":[{"path":"main.m"}]}');
+verifyError(tc, @() mlock.verify(tc.TestData.lock, Verbose=false), 'mlock:verify:badLock');
+end
+
+function testLockRefusesToPinNothing(tc)
+% Entry point outside ProjectRoot -> no project files -> no lock.
+other = tempname; mkdir(other);
+cleanup = onCleanup(@() rmdir(other, 's')); %#ok<NASGU>
+ws = warning();   % full warning state, restored below
+restore = onCleanup(@() warning(ws)); %#ok<NASGU>
+warning('off', 'mlock:resolve:entryOutsideRoot');
+warning('off', 'mlock:resolve:foreignExternals');
+verifyError(tc, @() mlock.lock(fullfile(tc.TestData.proj, 'main.m'), ...
+    ProjectRoot=other, Write=false, Verbose=false), 'mlock:lock:noFiles');
+end
+
+function testShortPathRootStillPinsProjectFiles(tc)
+% Windows 8.3 short names (e.g. C:\Users\ABCDEF~1) must not make project files
+% look external; regression for a lock with zero files that verified OK.
+tc.assumeTrue(ispc, 'Windows-only: 8.3 short names.');
+base = tempname; mkdir(base);
+cleanup = onCleanup(@() rmdir(base, 's')); %#ok<NASGU>
+longProj = fullfile(base, 'Long Project Folder');
+copyfile(tc.TestData.proj, longProj);
+shortProj = shortName(longProj);
+tc.assumeTrue(contains(shortProj, '~') && isfolder(shortProj), ...
+    '8.3 short names are disabled on this volume.');
+lk = mlock.lock("main.m", ProjectRoot=shortProj, Write=false, Verbose=false);
+paths = string({lk.files.path});
+verifyTrue(tc, all(ismember(["main.m" "lib/helper.m" "lib/secondlevel.m"], paths)), ...
+    'Project files must be pinned when the root is given as a short path.');
+end
+
+function testAbsPathExpandsShortNames(tc)
+tc.assumeTrue(ispc, 'Windows-only: 8.3 short names.');
+longDir = fullfile(tc.TestData.proj, 'A Long Folder Name');
+mkdir(longDir);
+shortDir = shortName(longDir);
+tc.assumeTrue(contains(shortDir, '~'), '8.3 short names are disabled on this volume.');
+verifyFalse(tc, contains(mlock.internal.absPath(shortDir), '~'), ...
+    'absPath must expand every 8.3 segment.');
+verifyTrue(tc, endsWith(mlock.internal.absPath(shortDir), filesep + "A Long Folder Name"));
+end
+
 function testCheckPassesForCurrentEnv(tc)
 mlock.lock("main.m", ProjectRoot=tc.TestData.proj, Verbose=false);
 ok = mlock.check(tc.TestData.lock, Verbose=false);
@@ -427,4 +482,13 @@ function appendText(fname, line)
 fid = fopen(fname, 'a');
 c = onCleanup(@() fclose(fid));
 fprintf(fid, '%s\n', char(line));
+end
+
+function s = shortName(p)
+% Windows 8.3 short form of an existing path (or P itself if unavailable).
+[st, out] = system(sprintf('cmd /c for %%I in ("%s") do @echo %%~sI', p));
+s = strtrim(out);
+if st ~= 0 || isempty(s)
+    s = p;
+end
 end

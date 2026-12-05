@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] - 2026-12-05
+
+### Fixed
+
+- Windows 8.3 short paths (e.g. `C:\Users\ABCDEF~1\...`, common under `tempdir`)
+  no longer make every project file look external. `absPath` now expands short
+  names, so a lock made from a short-path root pins the project files instead of
+  recording none.
+- `mlock.verify` no longer reports OK for a lock that pins nothing. A missing,
+  malformed or empty `files` list now raises `mlock:verify:badLock` or
+  `mlock:verify:emptyLock`, and `mlock.lock` refuses to write a lock with no
+  project files (`mlock:lock:noFiles`). Before, such a lock passed any tampering.
+
 ## [0.6.1] - 2026-08-02
 
 ### Added
