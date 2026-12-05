@@ -24,6 +24,10 @@ function [report, ok] = audit(lockPath, opts)
 %      Passed to mlock.check. Default: ``false``.
 %    - RequireSameProductVersions (logical) -
 %      Passed to mlock.check. Default: ``false``.
+%    - AllowShadowing (logical) -
+%      Proceed even if a project file is named like a core MATLAB function
+%      (it would run during dependency analysis). Default: ``false``. See
+%      mlock.resolve.
 %    - Verbose (logical) -
 %      Print each section plus a summary. Default: ``true``.
 %
@@ -44,11 +48,13 @@ arguments
     opts.ProjectRoot (1,1) string = ""
     opts.RequireSameRelease (1,1) logical = false
     opts.RequireSameProductVersions (1,1) logical = false
+    opts.AllowShadowing (1,1) logical = false
     opts.Verbose (1,1) logical = true
 end
 
 [vok, vrep] = mlock.verify(lockPath, ProjectRoot=opts.ProjectRoot, Verbose=opts.Verbose);
-[srep, sok] = mlock.status(lockPath, ProjectRoot=opts.ProjectRoot, Verbose=opts.Verbose);
+[srep, sok] = mlock.status(lockPath, ProjectRoot=opts.ProjectRoot, ...
+    AllowShadowing=opts.AllowShadowing, Verbose=opts.Verbose);
 [cok, crep] = mlock.check(lockPath, ...
     RequireSameRelease=opts.RequireSameRelease, ...
     RequireSameProductVersions=opts.RequireSameProductVersions, ...

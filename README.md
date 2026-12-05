@@ -95,6 +95,7 @@ Key options (name-value):
 | `NormalizeNewlines` | Hash text files newline-insensitively (LF) so locks verify across Windows/Unix | `true` |
 | `Timestamp` | Embed a `generated` timestamp; set `false` for byte-reproducible locks | `true` |
 | `CleanPath` | Resolve on a factory-default path (toolboxes + project only) so unrelated projects on your path can't leak into `external_files` | `false` |
+| `AllowShadowing` | Proceed even if a project file is named like a core MATLAB function (see *Untrusted projects* below) | `false` |
 | `Meta` | Free-form struct embedded under `"run"` | `struct()` |
 | `Write` | Write the file | `true` |
 
@@ -163,7 +164,7 @@ res = mlock.resolve("main.m");   % .files .externalFiles .products .root
 {
   "schema": "mlock-lock",
   "schema_version": 3,
-  "generator": { "name": "mlock", "version": "0.6.2" },   // which tool wrote it
+  "generator": { "name": "mlock", "version": "0.7.0" },   // which tool wrote it
   "generated": "2026-07-31 12:00:00",           // omitted when Timestamp=false
   "matlab": { "version": "...", "release": "2026b", "arch": "win64" },
   "git": { "commit": "a5b61ff…", "branch": "main", "dirty": false },  // if a git repo
@@ -241,6 +242,14 @@ uploaded as build artifacts. Licensing is handled automatically for public repos
   (release + products). Run both for a full reproducibility gate.
 - MATLAB has no installer that restores from a lockfile, so `mlock` detects
   and reports drift rather than fixing it automatically.
+- **Untrusted projects.** `lock`, `status`, `update` and `audit` put the project
+  on the MATLAB path to analyze it. A project file named like a core MATLAB
+  function (`exist.m`, `fileparts.m`, an `@char` folder, ...) would then run
+  during the analysis, so these commands stop with `mlock:resolve:shadowsMatlab`
+  before touching the path. Pass `AllowShadowing=true` only for projects you
+  trust. `verify` and `check` never put project code on the path. Do not `cd`
+  into an untrusted project before running `mlock`: files in the current folder
+  take precedence over everything, before `mlock` can check them.
 ```
 
 ## License

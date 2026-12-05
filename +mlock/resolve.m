@@ -30,6 +30,12 @@ function res = resolve(entryPoints, opts)
 %      Resolve on a factory-default path (MathWorks toolboxes only) plus the
 %      project, so unrelated projects on your MATLAB path cannot leak into the
 %      result. Default: ``false``. The original path is always restored.
+%    - AllowShadowing (logical) -
+%      Proceed even if a project file is named like a core MATLAB function
+%      (e.g. exist.m, fileparts.m). Such a file would run during dependency
+%      analysis, so by default resolution stops with
+%      mlock:resolve:shadowsMatlab. Set true only for projects you trust.
+%      Default: ``false``.
 %    - Verbose (logical) -
 %      Print a short progress line. Default: ``true``.
 %
@@ -63,6 +69,9 @@ arguments
     % Resolve against a factory-default path (MathWorks toolboxes only) + the
     % project, so a stray project on the current path cannot leak into the lock.
     opts.CleanPath (1,1) logical = false
+    % Allow project files that shadow core MATLAB functions (they would run
+    % inside the dependency analysis below). Off by default for safety.
+    opts.AllowShadowing (1,1) logical = false
     opts.Verbose (1,1) logical = true
 end
 
@@ -145,6 +154,28 @@ if ~isempty(outside)
         ['%d entry point(s) lie outside ProjectRoot (%s) and will be treated ' ...
          'as external; their in-project files may be missed:\n  %s'], ...
         numel(outside), root, strjoin(outside, sprintf('\n  ')));
+end
+
+% --- Refuse to put code on the path that would hijack the analysis itself ---
+% requiredFilesAndProducts calls core functions (exist, which, fileparts,
+% unique, ...) while the project is first on the path, so a project file with
+% one of those names would RUN during resolution. Scan before touching the path.
+scanFolders = string(strsplit(genpath(char(root)), pathsep));
+for i = 1:numel(eps)
+    scanFolders(end+1) = string(fileparts(char(eps(i)))); %#ok<AGROW>
+end
+scanFolders = scanFolders(strlength(scanFolders) > 0);
+shadows = mlock.internal.findShadowing(scanFolders);
+if ~isempty(shadows)
+    msg = sprintf(['%d project file(s) are named like core MATLAB functions and ' ...
+        'would run during dependency analysis:\n  %s'], ...
+        numel(shadows), strjoin(shadows, sprintf('\n  ')));
+    if opts.AllowShadowing
+        warning('mlock:resolve:shadowsMatlab', '%s', msg);
+    else
+        error('mlock:resolve:shadowsMatlab', ['%s\nRename them, or pass ' ...
+            'AllowShadowing=true if you trust this project.'], msg);
+    end
 end
 
 if opts.Verbose

@@ -45,6 +45,10 @@ function lk = lock(entryPoints, opts)
 %      Resolve on a factory-default path (MathWorks toolboxes only) plus the
 %      project, so unrelated projects on your MATLAB path cannot leak into
 %      ``external_files``. Default: ``false``.
+%    - AllowShadowing (logical) -
+%      Proceed even if a project file is named like a core MATLAB function
+%      (it would run during dependency analysis). Default: ``false``, which
+%      stops with mlock:resolve:shadowsMatlab. See mlock.resolve.
 %    - Git (logical) -
 %      Record git provenance (commit, branch, dirty flag) when the project is in
 %      a git repo, under a ``git`` block. Default: ``true`` (omitted for non-git
@@ -89,6 +93,7 @@ arguments
     opts.NormalizeNewlines (1,1) logical = true
     opts.Timestamp        (1,1) logical = true
     opts.CleanPath        (1,1) logical = false
+    opts.AllowShadowing   (1,1) logical = false
     opts.Git              (1,1) logical = true
     opts.Meta             (1,1) struct  = struct()
     opts.Write            (1,1) logical = true
@@ -98,7 +103,7 @@ end
 % Step 1: discover dependencies. resolve() does the code analysis and returns
 % project files (relative), external files (absolute), products, and the root.
 res  = mlock.resolve(entryPoints, ProjectRoot=opts.ProjectRoot, ...
-    CleanPath=opts.CleanPath, Verbose=opts.Verbose);
+    CleanPath=opts.CleanPath, AllowShadowing=opts.AllowShadowing, Verbose=opts.Verbose);
 root = res.root;
 
 % --- Collect the project-relative files to pin (resolved + extras) ---

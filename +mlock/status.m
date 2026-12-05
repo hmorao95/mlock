@@ -22,6 +22,10 @@ function [report, inSync] = status(lockPath, opts)
 %    - ProjectRoot (string) -
 %      Root the lock's relative entry points are resolved against. Default: the
 %      folder containing the lockfile.
+%    - AllowShadowing (logical) -
+%      Proceed even if a project file is named like a core MATLAB function
+%      (it would run during dependency analysis). Default: ``false``. See
+%      mlock.resolve.
 %    - Verbose (logical) -
 %      Print the report. Default: ``true``.
 %
@@ -43,6 +47,7 @@ function [report, inSync] = status(lockPath, opts)
 arguments
     lockPath (1,1) string
     opts.ProjectRoot (1,1) string = ""
+    opts.AllowShadowing (1,1) logical = false
     opts.Verbose (1,1) logical = true
 end
 
@@ -76,7 +81,7 @@ for i = 1:numel(eps)
 end
 
 % --- Re-resolve the current dependency set (resolved files + Extra globs) ---
-res = mlock.resolve(epAbs, ProjectRoot=root, Verbose=false);
+res = mlock.resolve(epAbs, ProjectRoot=root, AllowShadowing=opts.AllowShadowing, Verbose=false);
 curFiles = res.files;
 extra = asStrList(getFieldDef(lk, 'extra', {}));
 if ~isempty(extra)

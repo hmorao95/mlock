@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-05
+
+### Security
+
+- `resolve` (and so `lock`, `status`, `update`, `audit`) no longer runs code from
+  the project it analyzes. It used to put the project first on the MATLAB path
+  before `requiredFilesAndProducts`, so a project file named like a core MATLAB
+  function (`exist.m`, `which.m`, `fileparts.m`, `unique.m`, ...) or a class
+  folder on a built-in type (`@char`) ran inside the analysis. Such files are now
+  detected before the path changes, and resolution stops with
+  `mlock:resolve:shadowsMatlab`. Copies of toolbox functions (e.g. `nanmean.m`)
+  are not flagged.
+
+### Added
+
+- `AllowShadowing` option on `resolve`, `lock`, `update`, `status` and `audit`
+  (default `false`) to proceed, with a warning, for a trusted project that
+  shadows core functions.
+
 ## [0.6.2] - 2026-12-05
 
 ### Fixed

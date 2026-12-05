@@ -20,6 +20,10 @@ function lk = update(lockPath, opts)
 %    - ProjectRoot (string) -
 %      Root the lock's relative entry points are resolved against. Default: the
 %      folder containing the lockfile.
+%    - AllowShadowing (logical) -
+%      Proceed even if a project file is named like a core MATLAB function
+%      (it would run during dependency analysis). Default: ``false``. See
+%      mlock.resolve.
 %    - Verbose (logical) -
 %      Print progress. Default: ``true``.
 %
@@ -39,6 +43,7 @@ arguments
     lockPath (1,1) string
     opts.ProjectRoot (1,1) string = ""
     opts.CleanPath (1,1) logical = false
+    opts.AllowShadowing (1,1) logical = false
     opts.Verbose (1,1) logical = true
 end
 
@@ -98,7 +103,7 @@ git = isfield(old, 'git');   % preserve whether provenance was recorded
 % --- Rewrite the lock in place ---
 lk = mlock.lock(epAbs, ProjectRoot=root, Output=lockPath, Extra=extra, ...
     NormalizeNewlines=normalize, Timestamp=timestamp, HashExternal=hashExternal, ...
-    CleanPath=opts.CleanPath, Git=git, Meta=meta, Verbose=opts.Verbose);
+    CleanPath=opts.CleanPath, AllowShadowing=opts.AllowShadowing, Git=git, Meta=meta, Verbose=opts.Verbose);
 
 if opts.Verbose
     fprintf('mlock: lock updated in place: %s\n', lockPath);
