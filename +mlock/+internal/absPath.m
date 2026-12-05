@@ -2,7 +2,8 @@ function ap = absPath(p)
 % absPath - Canonical absolute path (string), no Java needed.
 %
 % Relative inputs are resolved against the current folder (PWD). Existing paths
-% are canonicalized via fileattrib; non-existent paths get '.'/'..' segments
+% are canonicalized via fileattrib, with Windows 8.3 short names expanded to
+% their long form; non-existent paths get '.'/'..' segments
 % collapsed manually so the result is still a clean absolute path.
 %
 % Syntax:
@@ -22,11 +23,14 @@ if ~isAbsolute(p)
 end
 
 % Fast, authoritative path for things that exist: fileattrib returns the OS's
-% own canonical spelling (resolves case, '.'/'..', short 8.3 names, symlinks).
+% own spelling with '.'/'..' resolved. It does NOT expand Windows short (8.3)
+% names such as "PROGRA~1", while requiredFilesAndProducts reports long names,
+% so short segments are expanded separately; otherwise every project file
+% would fail the under-root test and be misfiled as external.
 if isfile(p) || isfolder(p)
     [ok, info] = fileattrib(p);
     if ok
-        ap = string(info.Name);
+        ap = string(expandShortNames(info.Name));
         return;
     end
 end
@@ -37,6 +41,52 @@ ap = string(collapseDots(p));
 end
 
 % ------------------------------------------------------------------------
+function p = expandShortNames(p)
+% Expand Windows 8.3 short-name segments ("PROGRA~1") of an EXISTING path to
+% their long form. No-op off Windows or when no segment contains '~'. Tries
+% .NET, then Java, then what() (folder part only); keeps P if none succeeds.
+if ~ispc || ~contains(p, '~')
+    return;
+end
+isDir = isfolder(p);
+cands = {};
+try
+    if isDir
+        cands{end+1} = char(System.IO.DirectoryInfo(p).FullName);
+    else
+        cands{end+1} = char(System.IO.FileInfo(p).FullName);
+    end
+catch
+end
+try
+    if usejava('jvm')
+        cands{end+1} = char(java.io.File(p).getCanonicalPath());
+    end
+catch
+end
+try
+    if isDir
+        w = what(p);
+        cands{end+1} = w(1).path;
+    else
+        [folder, name, ext] = fileparts(p);
+        w = what(folder);
+        cands{end+1} = fullfile(w(1).path, [name ext]);
+    end
+catch
+end
+for i = 1:numel(cands)
+    c = cands{i};
+    % Accept only a candidate that names the same kind of existing item.
+    if ~isempty(c) && ((isDir && isfolder(c)) || (~isDir && isfile(c)))
+        p = c;
+        if ~contains(c, '~')
+            return;            % fully expanded
+        end
+    end
+end
+end
+
 function tf = isAbsolute(p)
 % Cheap syntactic test - does NOT touch the filesystem.
 if ispc

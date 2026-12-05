@@ -110,6 +110,12 @@ if ~isempty(opts.Extra)
     % unique() merges + sorts so a file named in both places is pinned once.
     relFiles = unique([relFiles, mlock.internal.expandGlobs(opts.Extra, root)]);
 end
+% A lock that pins no project file verifies nothing; refuse to produce one.
+if isempty(relFiles)
+    error('mlock:lock:noFiles', ...
+        ['No project files resolved under %s; the lock would pin nothing. ' ...
+         'Check that ProjectRoot contains the entry points.'], root);
+end
 
 % --- Assemble the lock struct (field insertion order == JSON key order) ---
 lk = struct();

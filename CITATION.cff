@@ -10,9 +10,9 @@ authors:
   - family-names: "Morão"
     given-names: "Hugo"
     alias: hmorao95
-version: 0.6.1
+version: 0.6.2
 license: MIT
-date-released: "2026-07-31"
+date-released: "2026-12-05"
 url: "https://github.com/hmorao95/mlock"
 repository-code: "https://github.com/hmorao95/mlock"
 keywords:
