@@ -47,7 +47,19 @@ end
 % ------------------------------------------------------------------------
 function [st, out] = runGit(root, args)
 % Run "git -C <root> <args>" and capture status + stdout. -C makes git operate
-% on the target repo regardless of the current folder.
-cmd = sprintf('git -C "%s" %s', root, args);
+% on the target repo regardless of the current folder. ARGS is always a fixed
+% literal from this file. ROOT travels in an environment variable, never in the
+% command text: the shell substitutes a variable's value once and does not
+% re-parse it, so quotes, $(...), backticks, & or %VAR% in a folder name can
+% neither inject commands nor be expanded.
+envName = 'MLOCK_GIT_ROOT';
+oldVal = getenv(envName);
+setenv(envName, root);
+restore = onCleanup(@() setenv(envName, oldVal)); %#ok<NASGU>
+if ispc
+    cmd = sprintf('git -C "%%%s%%" %s', envName, args);
+else
+    cmd = sprintf('git -C "$%s" %s', envName, args);
+end
 [st, out] = system(cmd);
 end

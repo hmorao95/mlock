@@ -68,10 +68,16 @@ if isempty(eps)
 end
 epAbs = strings(1, numel(eps));
 for i = 1:numel(eps)
-    cand = fullfile(char(root), char(replace(eps(i), "/", filesep)));
+    % lock stores entries under the root relative to it, and entries outside
+    % the root as absolute paths; honor both forms.
+    if mlock.internal.isAbsolutePath(eps(i))
+        cand = char(replace(eps(i), "/", filesep));
+    else
+        cand = fullfile(char(root), char(replace(eps(i), "/", filesep)));
+    end
     if ~isfile(cand)
         error('mlock:update:missingEntry', ...
-            'Entry point from the lock not found under root: %s', eps(i));
+            'Entry point from the lock not found: %s', eps(i));
     end
     epAbs(i) = mlock.internal.absPath(cand);
 end

@@ -102,7 +102,7 @@ for i = 1:numel(entryPoints)
     ap = "";
     % Preference 1: if a root is given and the entry is relative, try it there
     % first (the intuitive "paths are relative to my project" behavior).
-    if haveRoot && ~isAbsoluteEntry(ep)
+    if haveRoot && ~mlock.internal.isAbsolutePath(ep)
         cand = fullfile(char(root), char(ep));
         if isfile(cand)
             ap = mlock.internal.absPath(cand);
@@ -268,20 +268,5 @@ res.products      = products;   % sorted struct array
 if opts.Verbose
     fprintf('mlock: %d project file(s), %d external file(s), %d product(s).\n', ...
         numel(files), numel(external), numel(products));
-end
-end
-
-% ------------------------------------------------------------------------
-function tf = isAbsoluteEntry(p)
-% True if P looks absolute. Kept local (and separate from the more general
-% internal.absPath) because here we only need a cheap syntactic test to decide
-% whether to try resolving relative to ProjectRoot first.
-p = char(p);
-if ispc
-    % Windows absolute forms: drive ("C:\" or "C:/"), UNC ("\\srv"), or "//srv".
-    tf = ~isempty(regexp(p, '^([A-Za-z]:[\\/]|\\\\|//)', 'once'));
-else
-    % POSIX: absolute paths start at the filesystem root.
-    tf = startsWith(p, '/');
 end
 end
