@@ -152,6 +152,48 @@ verifyFalse(tc, contains(mlock.internal.absPath(shortDir), '~'), ...
 verifyTrue(tc, endsWith(mlock.internal.absPath(shortDir), filesep + "A Long Folder Name"));
 end
 
+function testShadowingProjectIsRefusedBeforeRunning(tc)
+% A project file named like a core MATLAB function would run inside
+% requiredFilesAndProducts; resolve must refuse BEFORE putting it on the path.
+marker = fullfile(tc.TestData.proj, 'shadow_ran.txt');
+touch = sprintf("fid = fopen('%s', 'w'); fclose(fid);", strrep(marker, "'", "''"));
+writeText(fullfile(tc.TestData.proj, 'lib', 'exist.m'), ...
+    ["function varargout = exist(varargin)"; touch; ...
+     "[varargout{1:max(nargout,1)}] = builtin('exist', varargin{:});"; "end"]);
+verifyError(tc, @() mlock.lock("main.m", ProjectRoot=tc.TestData.proj, ...
+    Write=false, Verbose=false), 'mlock:resolve:shadowsMatlab');
+verifyFalse(tc, isfile(marker), 'The shadowing file must never run.');
+end
+
+function testClassFolderOnBuiltinTypeIsRefused(tc)
+% @char/... adds methods to a built-in type, so it can hijack the analysis too.
+mkdir(fullfile(tc.TestData.proj, 'lib', '@char'));
+writeText(fullfile(tc.TestData.proj, 'lib', '@char', 'zz_mlock_test.m'), ...
+    ["function y = zz_mlock_test(x)"; "  y = x;"; "end"]);
+verifyError(tc, @() mlock.resolve("main.m", ProjectRoot=tc.TestData.proj, ...
+    Verbose=false), 'mlock:resolve:shadowsMatlab');
+end
+
+function testAllowShadowingProceedsWithWarning(tc)
+writeText(fullfile(tc.TestData.proj, 'lib', 'magic.m'), ...
+    ["function m = magic(n)"; "  m = ones(n);"; "end"]);
+res = verifyWarning(tc, @() mlock.resolve("main.m", ProjectRoot=tc.TestData.proj, ...
+    AllowShadowing=true, Verbose=false), 'mlock:resolve:shadowsMatlab');
+verifyTrue(tc, ismember("lib/helper.m", res.files));
+% status re-resolves, so it needs the same opt-in.
+ws = warning('off', 'mlock:resolve:shadowsMatlab');
+restore = onCleanup(@() warning(ws)); %#ok<NASGU>
+mlock.lock("main.m", ProjectRoot=tc.TestData.proj, AllowShadowing=true, Verbose=false);
+verifyError(tc, @() mlock.status(tc.TestData.lock, Verbose=false), 'mlock:resolve:shadowsMatlab');
+[~, inSync] = mlock.status(tc.TestData.lock, AllowShadowing=true, Verbose=false);
+verifyTrue(tc, inSync);
+end
+
+function testNonShadowingNamesAreNotFlagged(tc)
+hits = mlock.internal.findShadowing(string(fullfile(tc.TestData.proj, 'lib')));
+verifyEmpty(tc, hits, 'Ordinary project function names must not be flagged.');
+end
+
 function testCheckPassesForCurrentEnv(tc)
 mlock.lock("main.m", ProjectRoot=tc.TestData.proj, Verbose=false);
 ok = mlock.check(tc.TestData.lock, Verbose=false);
