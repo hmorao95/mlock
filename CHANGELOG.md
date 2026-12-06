@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] - 2026-12-06
+
+### Fixed
+
+- The shadowing check no longer flags `Contents.m`. Toolboxes ship one per
+  folder for `help` and `ver`, which read it as text; nothing calls it, so it
+  cannot run during the analysis. Before, any project bundling a toolbox (for
+  example the ECB's BEAR) stopped with `mlock:resolve:shadowsMatlab` because
+  `toolbox/matlab` has files of the same name. Real shadows are still caught.
+
 ## [0.7.1] - 2026-12-05
 
 ### Security
