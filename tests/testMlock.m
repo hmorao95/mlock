@@ -189,6 +189,25 @@ verifyError(tc, @() mlock.status(tc.TestData.lock, Verbose=false), 'mlock:resolv
 verifyTrue(tc, inSync);
 end
 
+function testContentsFileIsNotFlagged(tc)
+% A toolbox's Contents.m is read by help/ver, never called, so it is not a
+% shadow; a real shadow next to it (a bundled mustBeInRange.m, as in BEAR)
+% is still caught.
+lib = fullfile(tc.TestData.proj, 'lib');
+writeText(fullfile(lib, 'Contents.m'), ...
+    ["% LIB  Helper functions."; "% Version 1.0"]);
+verifyEmpty(tc, mlock.internal.findShadowing(string(lib)), ...
+    'Contents.m must not be flagged.');
+res = mlock.resolve("main.m", ProjectRoot=tc.TestData.proj, Verbose=false);
+verifyTrue(tc, ismember("lib/helper.m", res.files));
+writeText(fullfile(lib, 'mustBeInRange.m'), ...
+    ["function mustBeInRange(x, lo, hi)"; "mustBeGreaterThanOrEqual(x, lo)"; ...
+     "mustBeLessThanOrEqual(x, hi)"; "end"]);
+hits = mlock.internal.findShadowing(string(lib));
+verifyEqual(tc, numel(hits), 1);
+verifyTrue(tc, endsWith(hits, "/mustBeInRange.m"));
+end
+
 function testNonShadowingNamesAreNotFlagged(tc)
 hits = mlock.internal.findShadowing(string(fullfile(tc.TestData.proj, 'lib')));
 verifyEmpty(tc, hits, 'Ordinary project function names must not be flagged.');

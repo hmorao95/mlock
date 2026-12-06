@@ -13,6 +13,10 @@ function hits = findShadowing(folders)
 % the dependency analysis lives there, while bundling a copy of a toolbox
 % function (e.g. nanmean.m) is common and harmless.
 %
+% Contents.m is skipped. Every toolbox folder may hold one; help and ver read
+% it as text and nothing calls it, so it cannot run during the analysis even
+% though toolbox/matlab has files of the same name.
+%
 % Syntax:
 %  hits = mlock.internal.findShadowing(folders) Scan FOLDERS.
 %
@@ -41,6 +45,9 @@ for i = 1:numel(folders)
             [~, base, ext] = fileparts(item.name);
             if ~any(strcmpi(ext, codeExt))
                 continue;
+            end
+            if strcmpi(ext, ".m") && strcmpi(base, "Contents")
+                continue;   % toolbox description file, never called
             end
             name = string(base);
         end

@@ -164,7 +164,7 @@ res = mlock.resolve("main.m");   % .files .externalFiles .products .root
 {
   "schema": "mlock-lock",
   "schema_version": 3,
-  "generator": { "name": "mlock", "version": "0.7.1" },   // which tool wrote it
+  "generator": { "name": "mlock", "version": "0.7.2" },   // which tool wrote it
   "generated": "2026-07-31 12:00:00",           // omitted when Timestamp=false
   "matlab": { "version": "...", "release": "2026b", "arch": "win64" },
   "git": { "commit": "a5b61ff…", "branch": "main", "dirty": false },  // if a git repo
@@ -246,7 +246,8 @@ uploaded as build artifacts. Licensing is handled automatically for public repos
   on the MATLAB path to analyze it. A project file named like a core MATLAB
   function (`exist.m`, `fileparts.m`, an `@char` folder, ...) would then run
   during the analysis, so these commands stop with `mlock:resolve:shadowsMatlab`
-  before touching the path. Pass `AllowShadowing=true` only for projects you
+  before touching the path. A toolbox's `Contents.m` is not counted: nothing
+  calls it. Pass `AllowShadowing=true` only for projects you
   trust. `verify` and `check` never put project code on the path. Do not `cd`
   into an untrusted project before running `mlock`: files in the current folder
   take precedence over everything, before `mlock` can check them.
